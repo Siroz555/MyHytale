@@ -1,0 +1,18 @@
+{
+  "Group": "Siroz555",
+  "Name": "HytaleMetrics",
+  "Version": "${plugin_version}",
+  "ServerVersion": "${server_version}",
+  "Main": "fr.siroz.hytale.metrics.Main",
+  "Dependencies": {},
+  "OptionalDependencies": {},
+  "DisabledByDefault": false,
+  "IncludesAssetPack": false,
+  "Description": "Hytale Prometheus Plugin",
+  "Website": "https://github.com/Siroz555/MyHytale",
+  "Authors": [
+    {
+      "Name": "Siroz555"
+    }
+  ]
+}

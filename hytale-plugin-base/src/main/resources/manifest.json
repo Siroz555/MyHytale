@@ -1,0 +1,18 @@
+{
+  "Group": "Siroz555",
+  "Name": "HytalePlugin",
+  "Version": "${plugin_version}",
+  "ServerVersion": "${server_version}",
+  "Main": "fr.siroz.hytale.HytalePlugin",
+  "Dependencies": {},
+  "OptionalDependencies": {},
+  "DisabledByDefault": false,
+  "IncludesAssetPack": false,
+  "Description": "MyHytale Plugin",
+  "Website": "https://github.com/Siroz555/MyHytale",
+  "Authors": [
+    {
+      "Name": "Siroz555"
+    }
+  ]
+}

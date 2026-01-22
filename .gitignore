@@ -1,0 +1,32 @@
+.gradle/
+build/
+bin/
+out/
+libs/
+classes/
+
+### HYTALE PROJECT ###
+run/
+dev/
+local.properties
+
+### JAVA ###
+hs_err_*.log
+replay_*.log
+*.hprof
+*.jfr
+
+### IDE ###
+.idea/*
+*.iws
+*.iml
+*.ipr
+.classpath
+.project
+.settings
+/nbbuild/
+/dist/
+/nbdist/
+/.nb-gradle/
+.vscode/
+.DS_Store

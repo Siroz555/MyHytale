@@ -1,0 +1,189 @@
+plugins {
+	id 'java'
+}
+
+def hytalePathProp = project.findProperty('hytale_path')
+def hytaleDirProvider = providers.provider {
+	return "${System.getProperty('user.home')}/${hytalePathProp}"
+}
+
+def serverJarProvider = layout.projectDirectory.file(
+	providers.provider { "${hytaleDirProvider.get()}/install/release/package/game/latest/Server/HytaleServer.jar" }
+)
+
+def assetsZipProvider = layout.projectDirectory.file(
+	providers.provider { "${hytaleDirProvider.get()}/install/release/package/game/latest/Assets.zip" }
+)
+
+def serverRunDir = file("$projectDir/run")
+
+subprojects {
+	apply plugin: 'java'
+
+	group = 'fr.siroz'
+	version = "${project.plugin_version}"
+
+	repositories {
+		mavenCentral()
+	}
+
+	dependencies {
+		testImplementation platform('org.junit:junit-bom:5.10.0')
+		testImplementation 'org.junit.jupiter:junit-jupiter'
+		// The Hytale Server (temp)
+		compileOnly(files(serverJarProvider.get().asFile))
+	}
+
+	processResources {
+		def replaceProperties = [
+			plugin_version: findProperty('plugin_version'),
+			server_version: findProperty('server_version')
+		]
+
+		inputs.properties(replaceProperties)
+
+		filesMatching('manifest.json') {
+			expand(replaceProperties)
+		}
+	}
+
+	tasks.withType(JavaCompile).configureEach {
+		it.options.release = 25
+		it.options.encoding = 'UTF-8'
+	}
+
+	java {
+		toolchain.languageVersion = JavaLanguageVersion.of(25)
+	}
+
+	jar {
+		from('LICENSE') {
+			rename {
+				"${it}_${base.archivesName.get()}"
+			}
+		}
+	}
+
+	test {
+		useJUnitPlatform()
+	}
+}
+
+// -----------------------------------------------------------------------------
+// 						  HYTALE GRADLE TASKS
+// -----------------------------------------------------------------------------
+
+// => verifyServerJar
+// Vérifie simplement si le jar est accessible au path renseigné
+// dans le gradle.properties.
+tasks.register('verifyServerJar') {
+	group = 'hytale'
+	description = 'Vérifier si le HytaleServer.jar est accessible'
+
+	doLast {
+		def jarFile = serverJarProvider.get().asFile
+		if (!jarFile.exists()) {
+			throw new GradleException("HytaleServer.jar not found: ${jarFile.absolutePath}")
+		}
+	}
+}
+
+// => printConfig
+// Permet d'afficher simplement les absolute path des fichiers utilisés
+tasks.register('printConfig') {
+	group = 'hytale'
+	description = 'Afficher les absolute path utilisés'
+
+	doLast {
+		logger.lifecycle "hytaleDir = ${hytaleDirProvider.get()}"
+		logger.lifecycle "serverJar = ${serverJarProvider.get().asFile.absolutePath}"
+		logger.lifecycle "assetsZip = ${assetsZipProvider.get().asFile.absolutePath}"
+	}
+}
+
+// => runServer
+// Boot le serveur Hytale avec tout les plugins du projet.
+// Le serveur est lancé avec les classes compilées.
+// Pour les arguments et autre informations coté dev :
+// https://support.hytale.com/hc/en-us/articles/45326769420827-Hytale-Server-Manual
+tasks.register('runServer', JavaExec) {
+	group = 'hytale'
+	description = 'Lancer le serveur Hytale'
+
+	dependsOn verifyServerJar, classes
+	subprojects.each { subproject ->
+		dependsOn "${subproject.name}:classes"
+	}
+
+	mainClass.set('com.hypixel.hytale.Main')
+	workingDir = serverRunDir
+	jvmArgs = ['-Xmx4G', '-Xms1G', '-XX:AOTCache=HytaleServer.aot']
+	standardInput = System.in // Inputs depuis la console
+
+	doFirst {
+		if (!serverRunDir.exists()) {
+			serverRunDir.mkdirs()
+		}
+
+		classpath = files(serverJarProvider.get().asFile)
+
+		def modsPath = subprojects.collect {
+			it.sourceSets.main.output.classesDirs.asPath
+		}.join(',')
+		def assetsPath = assetsZipProvider.get().asFile.absolutePath
+
+		setArgs([
+			'--allow-op',
+			'--disable-sentry',
+			"--mods=${modsPath}",
+			"--assets=${assetsPath}"
+		])
+
+		logger.lifecycle "Booting Hytale Server..."
+		logger.lifecycle "Working directory: ${workingDir}"
+		logger.lifecycle "Projects: ${subprojects.collect { it.name.toUpperCase() }.join(', ')}"
+		logger.lifecycle "Arguments: ${args.join(' ')}"
+	}
+}
+
+// => runServerWith-X
+// Boot le serveur Hytale avec un plugin spécifique.
+// Le serveur est lancé avec les classes compilées.
+// Pour les arguments et autre informations coté dev :
+// https://support.hytale.com/hc/en-us/articles/45326769420827-Hytale-Server-Manual
+subprojects.each { subproject ->
+	tasks.register("runServerWith-${subproject.name}", JavaExec) {
+		group = 'hytale'
+		description = "Lancer le serveur uniquement avec ${subproject.name}"
+
+		dependsOn verifyServerJar, "${subproject.name}:jar"
+
+		mainClass.set('com.hypixel.hytale.Main')
+		workingDir = serverRunDir
+		jvmArgs = ['-Xmx4G', '-Xms1G', '-XX:AOTCache=HytaleServer.aot']
+		standardInput = System.in // Inputs depuis la console
+
+		doFirst {
+			if (!serverRunDir.exists()) {
+				serverRunDir.mkdirs()
+			}
+
+			classpath = files(serverJarProvider.get().asFile)
+
+			def modsPath = subproject.sourceSets.main.output.classesDirs.asPath
+			def assetsPath = assetsZipProvider.get().asFile.absolutePath
+
+			setArgs([
+				'--allow-op',
+				'--disable-sentry',
+				"--mods=${modsPath}",
+				"--assets=${assetsPath}"
+			])
+
+			logger.lifecycle "Booting Hytale Server..."
+			logger.lifecycle "Working directory: ${workingDir}"
+			logger.lifecycle "Project: ${subproject.name.toUpperCase()}}"
+			logger.lifecycle "Arguments: ${args.join(' ')}"
+		}
+	}
+}

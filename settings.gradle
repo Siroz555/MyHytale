@@ -1,0 +1,2 @@
+rootProject.name = 'MyHytale'
+include 'hytale-plugin-base', 'hytale-plugin-persistence', 'hytale-plugin-prometheus'
